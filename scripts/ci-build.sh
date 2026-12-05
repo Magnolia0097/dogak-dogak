@@ -26,10 +26,30 @@ if [ -z "${COMPILE_SDK}" ]; then
   exit 1
 fi
 echo "compileSdkVersion = ${COMPILE_SDK}"
-yes | sdkmanager --licenses >/dev/null 2>&1 || true
-sdkmanager "platform-tools" || true
-sdkmanager "platforms;android-${COMPILE_SDK}" || true
-sdkmanager "build-tools;${COMPILE_SDK}.0.0" || true
+
+# 러너 이미지에 설치된 cmdline-tools 를 직접 찾아 씁니다.
+# (android-actions/setup-android 는 최신 cmdline-tools 에서 'tools' 패키지를 찾다 실패합니다)
+SDKMANAGER=""
+if command -v sdkmanager >/dev/null 2>&1; then
+  SDKMANAGER=$(command -v sdkmanager)
+else
+  for base in "${ANDROID_HOME:-/usr/local/lib/android/sdk}" "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"; do
+    for candidate in "$base"/cmdline-tools/*/bin/sdkmanager "$base"/cmdline-tools/bin/sdkmanager; do
+      if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break 2; fi
+    done
+  done
+fi
+
+echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
+echo "sdkmanager=${SDKMANAGER:-<not found>}"
+if [ -n "$SDKMANAGER" ]; then
+  yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+  "$SDKMANAGER" "platform-tools" || true
+  "$SDKMANAGER" "platforms;android-${COMPILE_SDK}" || true
+  "$SDKMANAGER" "build-tools;${COMPILE_SDK}.0.0" || true
+else
+  echo "sdkmanager 를 찾지 못했습니다. Gradle 이 필요한 SDK 를 자동으로 받도록 둡니다."
+fi
 
 echo "================ AdMob 앱 ID 주입 / 서명 설정 ================"
 node scripts/prepare-android.mjs
