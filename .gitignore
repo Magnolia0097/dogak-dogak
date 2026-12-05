@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# Capacitor가 CI에서 생성하는 네이티브 프로젝트
+android/
+ios/
+
+# 서명/키스토어
+*.keystore
+*.jks
+*.key
+
+# 빌드 산출물
+build/
+dist/
+.gradle/
+
+# OS/에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

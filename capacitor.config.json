@@ -1,0 +1,12 @@
+{
+  "appId": "com.magnolia0097.dogakdogak",
+  "appName": "DoGak DoGak",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

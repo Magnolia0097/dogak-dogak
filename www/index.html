@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>8×8 블록 퍼즐</title>
+<style>
+  :root {
+    --bg: #f3efe7;
+    --surface: #ffffff;
+    --board-bg: #ded6c8;
+    --board-inner: #cfc5b4;
+    --cell-empty: #ebe5da;
+    --cell-border: rgba(0, 0, 0, 0.04);
+    --text: #1c1e24;
+    --text-muted: #767067;
+    --accent: #ff5c39;
+    --accent-soft: rgba(255, 92, 57, 0.12);
+    --ghost-ok: rgba(34, 197, 94, 0.36);
+    --shadow: 0 10px 28px rgba(28, 30, 36, 0.08);
+    --radius: 20px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1117;
+      --surface: #181b24;
+      --board-bg: #222634;
+      --board-inner: #1a1d28;
+      --cell-empty: #151822;
+      --cell-border: rgba(255, 255, 255, 0.035);
+      --text: #f4f5f7;
+      --text-muted: #9399a8;
+      --accent: #ff6b4a;
+      --accent-soft: rgba(255, 107, 74, 0.16);
+      --ghost-ok: rgba(74, 222, 128, 0.32);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 100dvh;
+    justify-content: space-between;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .title {
+    font-family: "Jua", "Pretendard", sans-serif;
+    font-size: 22px;
+    line-height: 1.1;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    border: none;
+    background: var(--surface);
+    color: var(--text);
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    transition: transform 0.1s ease, color 0.15s ease;
+  }
+  .icon-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon-btn.muted {
+    color: var(--text-muted);
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .title {
+    font-family: "Jua", "Pretendard", sans-serif;
+    font-size: 22px;
+    line-height: 1.1;
+    margin: 0;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .title-logo {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  .reward-title {
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .inline-svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  /* Score bar */
+  .score-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .score-card {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 10px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .score-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+  }
+
+  .score-val {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 25px;
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .score-card.best .score-val {
+    color: var(--accent);
+  }
+
+  .combo-pill {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: all 0.18s ease;
+  }
+  .combo-pill.active {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Board */
+  .board-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: var(--board-bg);
+    border-radius: var(--radius);
+    padding: 9px;
+    box-shadow: var(--shadow), inset 0 2px 4px rgba(0,0,0,0.08);
+    touch-action: none;
+  }
+
+  .board-wrap.shake {
+    animation: boardShake 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  .board-wrap.shake-big {
+    animation: boardShakeBig 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+
+  @keyframes boardShake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    20% { transform: translate3d(-3px, 2px, 0); }
+    45% { transform: translate3d(3px, -2px, 0); }
+    70% { transform: translate3d(-2px, 1px, 0); }
+  }
+
+  @keyframes boardShakeBig {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    15% { transform: translate3d(-6px, 4px, 0) scale(1.015); }
+    35% { transform: translate3d(6px, -4px, 0) scale(1.01); }
+    55% { transform: translate3d(-4px, -3px, 0); }
+    75% { transform: translate3d(4px, 2px, 0); }
+  }
+
+  .board-flash {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    pointer-events: none;
+    z-index: 22;
+    animation: flashFade 0.38s ease-out forwards;
+  }
+
+  @keyframes flashFade {
+    0% { opacity: 0.75; }
+    100% { opacity: 0; }
+  }
+
+  .board {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: 4.5px;
+  }
+
+  .cell {
+    background: var(--cell-empty);
+    border-radius: 7px;
+    border: 1px solid var(--cell-border);
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.06);
+    transition: transform 0.12s ease, filter 0.12s ease;
+    position: relative;
+  }
+
+  .cell.filled {
+    border: none;
+    box-shadow:
+      inset 0 2.5px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+      0 2px 4px rgba(0, 0, 0, 0.14);
+  }
+
+  .cell.just-placed {
+    animation: placePop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes placePop {
+    0% { transform: scale(0.76); }
+    60% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  .cell.ghost {
+    background: var(--ghost-ok) !important;
+    border: 1.5px dashed rgba(34, 197, 94, 0.85);
+    box-shadow: none;
+  }
+
+  .cell.will-clear {
+    box-shadow: 0 0 0 2.5px #fde047 inset, 0 0 14px rgba(250, 204, 21, 0.7);
+    filter: brightness(1.16);
+    transform: scale(0.96);
+  }
+
+  .cell.clearing {
+    animation: popClear 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+
+  @keyframes popClear {
+    0% { transform: scale(1); opacity: 1; }
+    35% { transform: scale(1.16); opacity: 1; filter: brightness(1.45); }
+    100% { transform: scale(0.15); opacity: 0; }
+  }
+
+  /* Particle burst */
+  .particle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    pointer-events: none;
+    z-index: 25;
+    animation: burst 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes burst {
+    0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2) rotate(var(--rot)); }
+  }
+
+  /* Floating score popup */
+  .float-msg {
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    transform: translate(-50%, -50%);
+    font-family: "Jua", sans-serif;
+    font-size: 24px;
+    color: #fff;
+    background: rgba(17, 19, 25, 0.88);
+    padding: 8px 18px;
+    border-radius: 999px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+    pointer-events: none;
+    z-index: 30;
+    animation: floatUp 0.85s ease forwards;
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, -15%) scale(0.8); }
+    22% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+    100% { opacity: 0; transform: translate(-50%, -120%) scale(1); }
+  }
+
+  /* Tray */
+  .tray {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 12px 10px;
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    min-height: 112px;
+    align-items: center;
+    touch-action: none;
+  }
+
+  .slot {
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    cursor: grab;
+    position: relative;
+    touch-action: none;
+    transition: transform 0.12s ease;
+  }
+  .slot:active { transform: scale(0.96); }
+
+  .slot.empty {
+    cursor: default;
+    opacity: 0.2;
+  }
+
+  .slot.dragging-origin {
+    opacity: 0.18;
+  }
+
+  .mini-grid {
+    display: grid;
+    gap: 3px;
+    pointer-events: none;
+  }
+
+  .mini-cell {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+  }
+
+  .mini-cell.on {
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.38), inset 0 -2px 0 rgba(0,0,0,0.22);
+  }
+
+  .tray-tools {
+    display: flex;
+    justify-content: center;
+  }
+
+  .rotate-btn {
+    width: 100%;
+    border: none;
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 14px;
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+  .rotate-btn:active:not(:disabled) { transform: scale(0.97); }
+  .rotate-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  .rotate-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Reward / Ad Bar */
+  .reward-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--accent-soft);
+    border-radius: 15px;
+    padding: 10px 13px;
+  }
+
+  .reward-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .reward-title {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .reward-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .reward-btn {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(255, 92, 57, 0.25);
+  }
+  .reward-btn:active { transform: scale(0.95); }
+  .reward-btn:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  /* Floating Drag Piece */
+  .drag-layer {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 999;
+    display: none;
+    filter: drop-shadow(0 12px 18px rgba(0,0,0,0.28));
+  }
+
+  .drag-grid {
+    display: grid;
+    gap: 4.5px;
+  }
+
+  .drag-cell {
+    border-radius: 7px;
+  }
+
+  .drag-cell.on {
+    box-shadow: inset 0 2.5px 0 rgba(255,255,255,0.42), inset 0 -3px 0 rgba(0,0,0,0.24);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.58);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1000;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 340px;
+    background: var(--surface);
+    border-radius: 24px;
+    padding: 24px 20px 20px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal h2 {
+    font-family: "Jua", sans-serif;
+    font-size: 24px;
+    margin: 0;
+  }
+
+  .modal p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .modal-score {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .btn-primary {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 13px;
+    border-radius: 13px;
+    cursor: pointer;
+  }
+
+  .btn-secondary {
+    border: none;
+    background: var(--board-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 11px;
+    border-radius: 13px;
+    cursor: pointer;
+  }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 2px 0 4px;
+  }
+  .footer a {
+    color: var(--text-muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* Native AdMob banner sits above the WebView: keep content clear of it */
+  body.has-banner .app {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+
+  /* Vintage muted block colors */
+  .c-0 { background: #d47169; }
+  .c-1 { background: #cfa04e; }
+  .c-2 { background: #6aa687; }
+  .c-3 { background: #6289bc; }
+  .c-4 { background: #927ab3; }
+  .c-5 { background: #c47a91; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="title-wrap">
+      <h1 class="title">
+        <svg class="title-logo" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="9" height="9" rx="2.5" fill="#ff6b6b"/>
+          <rect x="13" y="2" width="9" height="9" rx="2.5" fill="#fbbf24"/>
+          <rect x="2" y="13" width="9" height="9" rx="2.5" fill="#34d399"/>
+          <rect x="13" y="13" width="9" height="9" rx="2.5" fill="#60a5fa"/>
+        </svg>
+        8×8 블록 퍼즐
+      </h1>
+      <div class="subtitle">가로·세로 한 줄을 채워 터뜨려 보세요</div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="soundBtn" aria-label="소리 켜기/끄기" title="소리 켜기/끄기"></button>
+      <button class="icon-btn" id="resetBtn" aria-label="새 게임" title="새 게임">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="score-bar">
+    <div class="score-card">
+      <div class="score-label">현재 점수</div>
+      <div class="score-val" id="scoreVal">0</div>
+      <div class="combo-pill" id="comboPill">COMBO ×2</div>
+    </div>
+    <div class="score-card best">
+      <div class="score-label">최고 기록</div>
+      <div class="score-val" id="bestVal">0</div>
+    </div>
+  </div>
+
+  <div class="board-wrap" id="boardWrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="tray" id="tray"></div>
+
+  <div class="tray-tools">
+    <button class="rotate-btn" id="rotateBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+        <polyline points="21 3 21 9 15 9"/>
+      </svg>
+      블록 전체 회전 (무제한)
+    </button>
+  </div>
+
+  <div class="reward-bar">
+    <div class="reward-info">
+      <div class="reward-title">
+        <svg class="inline-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <polygon points="10 9 16 12 10 15" fill="currentColor" stroke="none"/>
+        </svg>
+        <span id="rewardTitleText">리워드 광고 자리 (체험)</span>
+      </div>
+      <div class="reward-desc" id="rewardDesc">출시 시 보상형 광고가 붙을 위치예요</div>
+    </div>
+    <button class="reward-btn" id="refreshTrayBtn">블록 교체 (2)</button>
+  </div>
+
+  <div class="footer">
+    <a href="privacy.html">개인정보처리방침</a>
+    <span>·</span>
+    <span>DoGak DoGak v1.0</span>
+  </div>
+</div>
+
+<div class="drag-layer" id="dragLayer"></div>
+
+<div class="modal-backdrop" id="gameOverModal">
+  <div class="modal">
+    <h2>더 놓을 곳이 없어요!</h2>
+    <div class="modal-score" id="finalScore">0</div>
+    <p id="finalSub">아깝네요! 아래 버튼으로 리워드 광고 이어하기를 체험하거나 새 게임을 시작해 보세요.</p>
+    <div class="modal-actions">
+      <button class="btn-primary" id="reviveBtn">🎬 광고 보고 중앙 3×3 비우기</button>
+      <button class="btn-secondary" id="newGameBtn">새 게임 시작</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SIZE = 8;
+  const COLORS = ['#d47169', '#cfa04e', '#6aa687', '#6289bc', '#927ab3', '#c47a91'];
+  const SHAPES = [
+    [[1]],
+    [[1, 1]],
+    [[1], [1]],
+    [[1, 1, 1]],
+    [[1], [1], [1]],
+    [[1, 1, 1, 1]],
+    [[1], [1], [1], [1]],
+    [[1, 1], [1, 1]],
+    [[1, 0], [1, 1]],
+    [[0, 1], [1, 1]],
+    [[1, 1], [1, 0]],
+    [[1, 1], [0, 1]],
+    [[1, 1, 1], [0, 1, 0]],
+    [[0, 1, 0], [1, 1, 1]],
+    [[1, 0, 0], [1, 1, 1]],
+    [[0, 0, 1], [1, 1, 1]],
+    [[1, 1, 1], [1, 1, 1], [1, 1, 1]],
+    [[1, 1, 0], [0, 1, 1]],
+    [[0, 1, 1], [1, 1, 0]]
+  ];
+
+  const KEYS = {
+    BEST: 'bp_best_score',
+    STATE: 'bp_game_state',
+    SOUND: 'bp_sound_on'
+  };
+
+  let board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  let tray = [null, null, null];
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(KEYS.BEST) || 0);
+  let combo = 0;
+  let refreshLeft = 2;
+  let rotateLeft = 1;
+  let reviveUsed = false;
+  let soundOn = localStorage.getItem(KEYS.SOUND) !== 'false';
+
+  /* ------------------------------------------------------------------
+   * AdMob (Capacitor 네이티브 앱에서만 동작)
+   * - 네이티브: @capacitor-community/admob 리워드 광고 + 하단 배너
+   * - 웹/미니앱: 플러그인이 없으므로 기존 체험 모드(광고 없이 즉시 보상)
+   * 실제 출시 전 AD_UNITS를 AdMob 콘솔에서 발급한 광고 단위 ID로 교체하세요.
+   * ------------------------------------------------------------------ */
+  const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const AD_UNITS = {
+    // Google 공식 테스트 ID (출시 전 실제 ID로 교체)
+    appId: 'ca-app-pub-3940256099942544~3347511713',
+    rewarded: 'ca-app-pub-3940256099942544/5224354917',
+    banner: 'ca-app-pub-3940256099942544/6300978111'
+  };
+  const adMob = (() => {
+    try {
+      if (!IS_NATIVE) return null;
+      return (window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) || null;
+    } catch (e) {
+      return null;
+    }
+  })();
+  let rewardAdReady = false;
+  let adBusy = false;
+
+  const boardEl = document.getElementById('board');
+  const boardWrapEl = document.getElementById('boardWrap');
+  const trayEl = document.getElementById('tray');
+  const scoreValEl = document.getElementById('scoreVal');
+  const bestValEl = document.getElementById('bestVal');
+  const comboPillEl = document.getElementById('comboPill');
+  const dragLayerEl = document.getElementById('dragLayer');
+  const refreshTrayBtn = document.getElementById('refreshTrayBtn');
+  const rotateBtn = document.getElementById('rotateBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const gameOverModal = document.getElementById('gameOverModal');
+  const finalScoreEl = document.getElementById('finalScore');
+  const reviveBtn = document.getElementById('reviveBtn');
+  const newGameBtn = document.getElementById('newGameBtn');
+
+  let cellEls = [];
+  let audioCtx = null;
+
+  // ------------------------- 광고 보상 처리 -------------------------
+  function prepareRewardAd() {
+    if (!adMob || rewardAdReady) return;
+    try {
+      adMob.prepareRewardVideoAd({ adId: AD_UNITS.rewarded })
+        .then(() => { rewardAdReady = true; })
+        .catch((err) => {
+          rewardAdReady = false;
+          console.warn('[AdMob] 리워드 광고 준비 실패', err);
+        });
+    } catch (err) {
+      rewardAdReady = false;
+      console.warn('[AdMob] 리워드 광고 준비 오류', err);
+    }
+  }
+
+  // true를 반환하면 보상 지급, false면 지급하지 않음(취소/실패).
+  // adMob이 null이면 웹/미니앱 체험 모드로 즉시 true.
+  async function showRewardedAd() {
+    if (!adMob) return true;
+    if (adBusy) return false;
+    adBusy = true;
+    refreshTrayBtn.disabled = true;
+    rotateBtn.disabled = true;
+    try {
+      if (!rewardAdReady) {
+        await adMob.prepareRewardVideoAd({ adId: AD_UNITS.rewarded });
+      }
+      rewardAdReady = false;
+      await adMob.showRewardVideoAd();
+      prepareRewardAd();
+      return true;
+    } catch (err) {
+      rewardAdReady = false;
+      prepareRewardAd();
+      const code = err && err.code ? String(err.code) : '';
+      if (code.indexOf('CANCEL') >= 0) {
+        showFloatMsg('광고를 끝까지 봐야 보상을 받을 수 있어요');
+      } else {
+        showFloatMsg('광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
+      console.warn('[AdMob] 리워드 광고 실패', err);
+      return false;
+    } finally {
+      adBusy = false;
+      renderTray();
+    }
+  }
+
+  async function initAds() {
+    if (!adMob) return;
+    try {
+      document.getElementById('rewardTitleText').textContent = '리워드 광고';
+      document.getElementById('rewardDesc').textContent = '광고를 보면 블록 교체·회전·이어하기를 받아요';
+    } catch (e) {}
+
+    // 동의(UMP) → SDK 초기화. 실패해도 게임 진행을 막지 않는다.
+    try {
+      let consent = null;
+      try {
+        consent = await adMob.requestConsentInfo();
+        if (consent && consent.isConsentFormAvailable && consent.status === 'REQUIRED') {
+          consent = await adMob.showConsentForm();
+        }
+      } catch (err) {
+        console.warn('[AdMob] 동의 정보 요청 실패', err);
+      }
+      if (consent && consent.canRequestAds === false) {
+        console.warn('[AdMob] 동의 미완료로 광고를 요청하지 않습니다');
+      }
+      await adMob.initialize();
+    } catch (err) {
+      console.warn('[AdMob] 초기화 실패', err);
+      return;
+    }
+
+    // 하단 배너
+    try {
+      await adMob.showBanner({
+        adId: AD_UNITS.banner,
+        adSize: 'ADAPTIVE_BANNER',
+        position: 'BOTTOM_CENTER',
+        margin: 0
+      });
+      document.body.classList.add('has-banner');
+    } catch (err) {
+      console.warn('[AdMob] 배너 표시 실패', err);
+    }
+
+    prepareRewardAd();
+  }
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function sfxPickup() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+    g.gain.setValueAtTime(0.06, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.055);
+  }
+
+  function playSingleThock(ctx, time, pitchScale = 1, brightness = 0) {
+    // brightness: 0 (묵직한 세라믹 도각) -> 1+ (줄 수가 많을수록 경쾌·청량한 타건음)
+    const b = Math.min(brightness, 2);
+
+    // 1) Tactile bump (걸림)
+    const bumpOsc = ctx.createOscillator();
+    const bg = ctx.createGain();
+    bumpOsc.type = b > 0.6 ? 'triangle' : 'sine';
+    bumpOsc.frequency.setValueAtTime((240 + b * 220) * pitchScale, time);
+    bumpOsc.frequency.exponentialRampToValueAtTime((110 + b * 70) * pitchScale, time + 0.012);
+    bg.gain.setValueAtTime(0.055 + b * 0.02, time);
+    bg.gain.exponentialRampToValueAtTime(0.001, time + 0.013);
+    bumpOsc.connect(bg); bg.connect(ctx.destination);
+    bumpOsc.start(time); bumpOsc.stop(time + 0.015);
+
+    // 2) Bottom-out (무거운 저음 -> 경쾌해질수록 타이트하고 탄력있게)
+    const hit = time + 0.014;
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime((142 + b * 55) * pitchScale, hit);
+    bodyOsc.frequency.exponentialRampToValueAtTime((48 + b * 24) * pitchScale, hit + 0.062);
+    bodyGain.gain.setValueAtTime(0.28 - b * 0.03, hit);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, hit + 0.068);
+    bodyOsc.connect(bodyGain); bodyGain.connect(ctx.destination);
+    bodyOsc.start(hit); bodyOsc.stop(hit + 0.072);
+
+    // 3) Ceramic / crisp keycap resonance (경쾌할수록 맑고 높은 톡 소리 강화)
+    const cerOsc = ctx.createOscillator();
+    const cerGain = ctx.createGain();
+    cerOsc.type = 'sine';
+    cerOsc.frequency.setValueAtTime((540 + b * 320) * pitchScale, hit);
+    cerOsc.frequency.exponentialRampToValueAtTime((290 + b * 170) * pitchScale, hit + 0.022);
+    cerGain.gain.setValueAtTime(0.11 + b * 0.05, hit);
+    cerGain.gain.exponentialRampToValueAtTime(0.001, hit + 0.025);
+    cerOsc.connect(cerGain); cerGain.connect(ctx.destination);
+    cerOsc.start(hit); cerOsc.stop(hit + 0.027);
+
+    // Low/Band-passed air thump (경쾌할수록 컷오프 주파수를 열어 밝은 타건감)
+    const nSize = Math.floor(ctx.sampleRate * 0.016);
+    const nBuf = ctx.createBuffer(1, nSize, ctx.sampleRate);
+    const nData = nBuf.getChannelData(0);
+    for (let i = 0; i < nSize; i++) {
+      nData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (nSize * 0.25));
+    }
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = nBuf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime((720 + b * 950) * pitchScale, hit);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.15 + b * 0.03, hit);
+    ng.gain.exponentialRampToValueAtTime(0.001, hit + 0.016);
+    nSrc.connect(lp); lp.connect(ng); ng.connect(ctx.destination);
+    nSrc.start(hit);
+
+    // 4) Upstroke
+    const up = hit + 0.03;
+    const upOsc = ctx.createOscillator();
+    const ug = ctx.createGain();
+    upOsc.type = 'sine';
+    upOsc.frequency.setValueAtTime((360 + b * 180) * pitchScale, up);
+    upOsc.frequency.exponentialRampToValueAtTime((190 + b * 100) * pitchScale, up + 0.02);
+    ug.gain.setValueAtTime(0.045 + b * 0.015, up);
+    ug.gain.exponentialRampToValueAtTime(0.001, up + 0.022);
+    upOsc.connect(ug); ug.connect(ctx.destination);
+    upOsc.start(up); upOsc.stop(up + 0.024);
+  }
+
+  function sfxPlace(count = 1) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    let t = ctx.currentTime;
+    const baseStep = 0.095;
+    for (let i = 0; i < count; i++) {
+      const jitterPitch = 0.93 + Math.random() * 0.14;
+      playSingleThock(ctx, t, jitterPitch, 0);
+      t += baseStep + (Math.random() - 0.5) * 0.016;
+    }
+  }
+
+  function sfxClear(lines, comboCount) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    let t = ctx.currentTime + 0.035;
+    const count = Math.min(3 + lines * 2, 10);
+    const step = Math.max(0.052, 0.075 - (lines - 1) * 0.008);
+    const brightness = (lines - 1) * 0.65 + Math.min(comboCount - 1, 3) * 0.18;
+    const basePitch = 0.98 + (lines - 1) * 0.08;
+    for (let i = 0; i < count; i++) {
+      // 줄이 많을수록 타마다 피치가 살짝씩 경쾌하게 상승
+      const stepRise = i * (0.025 + (lines - 1) * 0.015);
+      const jitter = basePitch + stepRise + (Math.random() - 0.5) * 0.05;
+      playSingleThock(ctx, t, jitter, brightness + i * 0.06);
+      t += step + (Math.random() - 0.5) * 0.008;
+    }
+  }
+
+  function sfxGameOver() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [320, 260, 200].forEach((freq, i) => {
+      const t = now + i * 0.11;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.17);
+    });
+  }
+
+  function haptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  }
+
+  function randomPiece() {
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    const color = Math.floor(Math.random() * 6);
+    return { shape, color };
+  }
+
+  function fillTray() {
+    tray = [randomPiece(), randomPiece(), randomPiece()];
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(KEYS.STATE, JSON.stringify({
+        board, tray, score, combo, refreshLeft, rotateLeft, reviveUsed
+      }));
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(KEYS.BEST, String(bestScore));
+      }
+    } catch (e) {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(KEYS.STATE);
+      if (!raw) return false;
+      const st = JSON.parse(raw);
+      if (Array.isArray(st.board) && st.board.length === SIZE) {
+        board = st.board;
+        tray = st.tray || [null, null, null];
+        score = st.score || 0;
+        combo = st.combo || 0;
+        refreshLeft = typeof st.refreshLeft === 'number' ? st.refreshLeft : 2;
+        rotateLeft = typeof st.rotateLeft === 'number' ? st.rotateLeft : 1;
+        reviveUsed = !!st.reviveUsed;
+        if (tray.every(t => !t)) fillTray();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function initBoardDom() {
+    boardEl.innerHTML = '';
+    cellEls = [];
+    for (let r = 0; r < SIZE; r++) {
+      const rowArr = [];
+      for (let c = 0; c < SIZE; c++) {
+        const div = document.createElement('div');
+        div.className = 'cell';
+        boardEl.appendChild(div);
+        rowArr.push(div);
+      }
+      cellEls.push(rowArr);
+    }
+  }
+
+  function renderBoard(preview = null, placedCells = null) {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const el = cellEls[r][c];
+        const val = board[r][c];
+        el.className = 'cell';
+        if (val !== null) {
+          el.classList.add('filled', `c-${val}`);
+        }
+      }
+    }
+
+    if (placedCells) {
+      placedCells.forEach(([r, c]) => {
+        cellEls[r][c].classList.add('just-placed');
+      });
+    }
+
+    if (preview) {
+      const { piece, r: sr, c: sc, clearRows, clearCols } = preview;
+      for (let pr = 0; pr < piece.shape.length; pr++) {
+        for (let pc = 0; pc < piece.shape[0].length; pc++) {
+          if (piece.shape[pr][pc]) {
+            cellEls[sr + pr][sc + pc].classList.add('ghost');
+          }
+        }
+      }
+      clearRows.forEach(r => {
+        for (let c = 0; c < SIZE; c++) cellEls[r][c].classList.add('will-clear');
+      });
+      clearCols.forEach(c => {
+        for (let r = 0; r < SIZE; r++) cellEls[r][c].classList.add('will-clear');
+      });
+    }
+  }
+
+  const SVG_ROTATE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
+  const SVG_AD = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15" fill="currentColor" stroke="none"/></svg>`;
+
+  function updateRotateBtn() {
+    rotateBtn.disabled = !!dragState || adBusy;
+    if (rotateLeft > 0) {
+      rotateBtn.innerHTML = `${SVG_ROTATE} 블록 전체 회전 (${rotateLeft})`;
+      rotateBtn.style.background = 'var(--surface)';
+      rotateBtn.style.color = 'var(--text)';
+    } else {
+      rotateBtn.innerHTML = `${SVG_AD} 광고 보고 회전 +1${adMob ? '' : ' (체험)'}`;
+      rotateBtn.style.background = 'var(--accent-soft)';
+      rotateBtn.style.color = 'var(--accent)';
+    }
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    tray.forEach((piece, idx) => {
+      const slot = document.createElement('div');
+      slot.className = 'slot' + (piece ? '' : ' empty');
+      if (piece) {
+        const rows = piece.shape.length;
+        const cols = piece.shape[0].length;
+        const mg = document.createElement('div');
+        mg.className = 'mini-grid';
+        mg.style.gridTemplateColumns = `repeat(${cols}, 15px)`;
+        mg.style.gridTemplateRows = `repeat(${rows}, 15px)`;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const mc = document.createElement('div');
+            mc.className = 'mini-cell' + (piece.shape[r][c] ? ` on c-${piece.color}` : '');
+            mg.appendChild(mc);
+          }
+        }
+        slot.appendChild(mg);
+        slot.addEventListener('pointerdown', (e) => startDrag(e, idx, slot));
+      }
+      trayEl.appendChild(slot);
+    });
+
+    if (refreshLeft > 0) {
+      refreshTrayBtn.textContent = `블록 교체 (${refreshLeft})`;
+      refreshTrayBtn.disabled = adBusy;
+    } else if (adMob) {
+      refreshTrayBtn.textContent = '🎬 광고 보고 블록 교체';
+      refreshTrayBtn.disabled = adBusy;
+    } else {
+      refreshTrayBtn.textContent = '블록 교체 (0)';
+      refreshTrayBtn.disabled = true;
+    }
+    updateRotateBtn();
+  }
+
+  const SVG_SOUND_ON = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  const SVG_SOUND_OFF = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
+
+  function renderScores() {
+    scoreValEl.textContent = score.toLocaleString();
+    bestValEl.textContent = bestScore.toLocaleString();
+    soundBtn.innerHTML = soundOn ? SVG_SOUND_ON : SVG_SOUND_OFF;
+    soundBtn.classList.toggle('muted', !soundOn);
+    if (combo >= 2) {
+      comboPillEl.textContent = `COMBO ×${combo}`;
+      comboPillEl.classList.add('active');
+    } else {
+      comboPillEl.classList.remove('active');
+    }
+  }
+
+  function canPlace(piece, sr, sc) {
+    const rows = piece.shape.length;
+    const cols = piece.shape[0].length;
+    if (sr < 0 || sc < 0 || sr + rows > SIZE || sc + cols > SIZE) return false;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (piece.shape[r][c] && board[sr + r][sc + c] !== null) return false;
+      }
+    }
+    return true;
+  }
+
+  function getClearPreview(piece, sr, sc) {
+    const clearRows = [];
+    const clearCols = [];
+    const temp = board.map(row => row.slice());
+    for (let r = 0; r < piece.shape.length; r++) {
+      for (let c = 0; c < piece.shape[0].length; c++) {
+        if (piece.shape[r][c]) temp[sr + r][sc + c] = piece.color;
+      }
+    }
+    for (let r = 0; r < SIZE; r++) {
+      if (temp[r].every(v => v !== null)) clearRows.push(r);
+    }
+    for (let c = 0; c < SIZE; c++) {
+      let full = true;
+      for (let r = 0; r < SIZE; r++) {
+        if (temp[r][c] === null) { full = false; break; }
+      }
+      if (full) clearCols.push(c);
+    }
+    return { clearRows, clearCols };
+  }
+
+  function spawnParticles(r, c, colorIdx, count = 3, withGold = false) {
+    const cellRect = cellEls[r][c].getBoundingClientRect();
+    const wrapRect = boardWrapEl.getBoundingClientRect();
+    const cx = cellRect.left - wrapRect.left + cellRect.width / 2;
+    const cy = cellRect.top - wrapRect.top + cellRect.height / 2;
+    const baseColor = COLORS[colorIdx ?? 0];
+
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.background = (withGold && i % 2 === 1) ? '#fde047' : baseColor;
+      const sz = count >= 6 ? (7 + Math.random() * 5) : 8;
+      p.style.width = `${sz}px`;
+      p.style.height = `${sz}px`;
+      p.style.left = `${cx}px`;
+      p.style.top = `${cy}px`;
+      const angle = Math.random() * Math.PI * 2;
+      const dist = (count >= 5 ? 26 : 18) + Math.random() * (count >= 5 ? 42 : 26);
+      p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+      p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+      p.style.setProperty('--rot', `${(Math.random() - 0.5) * 260}deg`);
+      boardWrapEl.appendChild(p);
+      setTimeout(() => p.remove(), 460);
+    }
+  }
+
+  function showBoardFlash(lines) {
+    if (lines < 2) return;
+    const f = document.createElement('div');
+    f.className = 'board-flash';
+    f.style.background = lines >= 3
+      ? 'radial-gradient(circle, rgba(253,224,71,0.45) 0%, rgba(255,92,57,0.22) 60%, transparent 100%)'
+      : 'radial-gradient(circle, rgba(253,224,71,0.28) 0%, transparent 75%)';
+    boardWrapEl.appendChild(f);
+    setTimeout(() => f.remove(), 390);
+  }
+
+  function showFloatMsg(text) {
+    const el = document.createElement('div');
+    el.className = 'float-msg';
+    el.textContent = text;
+    boardWrapEl.appendChild(el);
+    setTimeout(() => el.remove(), 860);
+  }
+
+  function rotateShapeCW(shape) {
+    const rows = shape.length;
+    const cols = shape[0].length;
+    const next = Array.from({ length: cols }, () => Array(rows).fill(0));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        next[c][rows - 1 - r] = shape[r][c];
+      }
+    }
+    return next;
+  }
+
+  function hasAnyMove() {
+    return tray.some(piece => {
+      if (!piece) return false;
+      let s = piece.shape;
+      const maxRot = rotateLeft > 0 ? 4 : 1;
+      for (let rot = 0; rot < maxRot; rot++) {
+        const testPiece = { shape: s, color: piece.color };
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (canPlace(testPiece, r, c)) return true;
+          }
+        }
+        s = rotateShapeCW(s);
+      }
+      return false;
+    });
+  }
+
+  function placePiece(idx, sr, sc) {
+    const piece = tray[idx];
+    const placedCells = [];
+    for (let r = 0; r < piece.shape.length; r++) {
+      for (let c = 0; c < piece.shape[0].length; c++) {
+        if (piece.shape[r][c]) {
+          board[sr + r][sc + c] = piece.color;
+          placedCells.push([sr + r, sc + c]);
+        }
+      }
+    }
+    tray[idx] = null;
+    score += placedCells.length * 10;
+    sfxPlace(1);
+    haptic(10);
+
+    const rowsToClear = [];
+    const colsToClear = [];
+    for (let r = 0; r < SIZE; r++) {
+      if (board[r].every(v => v !== null)) rowsToClear.push(r);
+    }
+    for (let c = 0; c < SIZE; c++) {
+      if (board.every(row => row[c] !== null)) colsToClear.push(c);
+    }
+
+    const lines = rowsToClear.length + colsToClear.length;
+    if (lines > 0) {
+      combo++;
+      const gained = lines * 100 * lines + (combo > 1 ? combo * 50 : 0);
+      score += gained;
+      sfxClear(lines, combo);
+      haptic([14, 24, 22]);
+
+      boardWrapEl.classList.remove('shake', 'shake-big');
+      void boardWrapEl.offsetWidth;
+      boardWrapEl.classList.add(lines >= 2 ? 'shake-big' : 'shake');
+      showBoardFlash(lines);
+
+      const clearedSet = new Set();
+      rowsToClear.forEach(r => {
+        for (let c = 0; c < SIZE; c++) clearedSet.add(`${r},${c}`);
+      });
+      colsToClear.forEach(c => {
+        for (let r = 0; r < SIZE; r++) clearedSet.add(`${r},${c}`);
+      });
+
+      const pCount = lines >= 3 ? 7 : lines === 2 ? 5 : 3;
+      const withGold = lines >= 2;
+      clearedSet.forEach(key => {
+        const [r, c] = key.split(',').map(Number);
+        spawnParticles(r, c, board[r][c], pCount, withGold);
+        cellEls[r][c].classList.add('clearing');
+        board[r][c] = null;
+      });
+
+      const label = combo > 1
+        ? `🔥 COMBO ×${combo}! +${gained}`
+        : lines > 1
+          ? `💥 ${lines}줄 동시 클리어! +${gained}`
+          : `✨ +${gained}`;
+      showFloatMsg(label);
+    } else {
+      combo = 0;
+    }
+
+    if (tray.every(t => t === null)) {
+      fillTray();
+    }
+
+    if (score > bestScore) bestScore = score;
+    saveState();
+    renderScores();
+    renderTray();
+    if (lines === 0) renderBoard(null, placedCells);
+
+    setTimeout(() => {
+      renderBoard();
+      if (!hasAnyMove()) {
+        openGameOver();
+      }
+    }, lines > 0 ? 250 : 20);
+  }
+
+  function openGameOver() {
+    finalScoreEl.textContent = score.toLocaleString();
+    reviveBtn.style.display = reviveUsed ? 'none' : 'block';
+    gameOverModal.classList.add('open');
+    sfxGameOver();
+  }
+
+  function resetGame() {
+    board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    fillTray();
+    score = 0;
+    combo = 0;
+    refreshLeft = 2;
+    rotateLeft = 1;
+    reviveUsed = false;
+    gameOverModal.classList.remove('open');
+    saveState();
+    renderBoard();
+    renderTray();
+    renderScores();
+  }
+
+  // Dragging
+  let dragState = null;
+
+  function startDrag(e, idx, slotEl) {
+    e.preventDefault();
+    const piece = tray[idx];
+    if (!piece) return;
+    sfxPickup();
+
+    const boardRect = boardEl.getBoundingClientRect();
+    const cellSize = (boardRect.width - 4.5 * (SIZE - 1)) / SIZE;
+    const rows = piece.shape.length;
+    const cols = piece.shape[0].length;
+    const pieceW = cols * cellSize + (cols - 1) * 4.5;
+    const pieceH = rows * cellSize + (rows - 1) * 4.5;
+
+    dragLayerEl.innerHTML = '';
+    const dg = document.createElement('div');
+    dg.className = 'drag-grid';
+    dg.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+    dg.style.gridTemplateRows = `repeat(${rows}, ${cellSize}px)`;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const dc = document.createElement('div');
+        dc.className = 'drag-cell' + (piece.shape[r][c] ? ` on c-${piece.color}` : '');
+        dg.appendChild(dc);
+      }
+    }
+    dragLayerEl.appendChild(dg);
+    dragLayerEl.style.display = 'block';
+    slotEl.classList.add('dragging-origin');
+    rotateBtn.disabled = true;
+
+    dragState = {
+      idx, piece, slotEl, pieceW, pieceH, cellSize, boardRect,
+      offsetY: e.pointerType === 'touch' ? -72 : -24,
+      target: null
+    };
+
+    updateDrag(e.clientX, e.clientY);
+  }
+
+  function updateDrag(clientX, clientY) {
+    if (!dragState) return;
+    const { piece, pieceW, pieceH, cellSize, boardRect, offsetY } = dragState;
+    const left = clientX - pieceW / 2;
+    const top = clientY - pieceH / 2 + offsetY;
+    dragLayerEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+
+    const step = cellSize + 4.5;
+    const c = Math.round((left - boardRect.left) / step);
+    const r = Math.round((top - boardRect.top) / step);
+
+    if (canPlace(piece, r, c)) {
+      const { clearRows, clearCols } = getClearPreview(piece, r, c);
+      dragState.target = { r, c };
+      renderBoard({ piece, r, c, clearRows, clearCols });
+    } else {
+      dragState.target = null;
+      renderBoard();
+    }
+  }
+
+  function endDrag() {
+    if (!dragState) return;
+    const { idx, slotEl, target } = dragState;
+    dragLayerEl.style.display = 'none';
+    slotEl.classList.remove('dragging-origin');
+    dragState = null;
+    rotateBtn.disabled = false;
+
+    if (target) {
+      placePiece(idx, target.r, target.c);
+    } else {
+      renderBoard();
+    }
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (dragState) updateDrag(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  rotateBtn.addEventListener('click', async () => {
+    if (dragState || adBusy) return;
+    if (rotateLeft <= 0) {
+      const rewarded = await showRewardedAd();
+      if (!rewarded) return;
+      rotateLeft = 1;
+      sfxPickup();
+      showFloatMsg('🎬 회전 +1 충전!');
+      saveState();
+      renderTray();
+      return;
+    }
+    rotateLeft--;
+    tray.forEach(piece => {
+      if (piece) piece.shape = rotateShapeCW(piece.shape);
+    });
+    sfxPickup();
+    haptic(6);
+    saveState();
+    renderTray();
+    if (!hasAnyMove()) openGameOver();
+  });
+
+  refreshTrayBtn.addEventListener('click', async () => {
+    if (adBusy) return;
+    if (refreshLeft <= 0) {
+      // 네이티브: 리워드 광고 후 교체 / 웹·미니앱: 지원하지 않음(체험 모드 유지)
+      if (!adMob) return;
+      const rewarded = await showRewardedAd();
+      if (!rewarded) return;
+      refreshLeft = 1;
+    }
+    refreshLeft--;
+    fillTray();
+    saveState();
+    renderTray();
+    showFloatMsg('🔄 블록 교체 완료!');
+    sfxPickup();
+    if (!hasAnyMove()) openGameOver();
+  });
+
+  reviveBtn.addEventListener('click', async () => {
+    if (reviveUsed) return;
+    const rewarded = await showRewardedAd();
+    if (!rewarded) return;
+    reviveUsed = true;
+    for (let r = 2; r <= 4; r++) {
+      for (let c = 2; c <= 4; c++) {
+        board[r][c] = null;
+      }
+    }
+    gameOverModal.classList.remove('open');
+    saveState();
+    renderBoard();
+    showFloatMsg('🎬 이어하기 발동!');
+    sfxClear(2, 1);
+  });
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    localStorage.setItem(KEYS.SOUND, String(soundOn));
+    renderScores();
+  });
+
+  resetBtn.addEventListener('click', resetGame);
+  newGameBtn.addEventListener('click', resetGame);
+
+  // Init
+  initBoardDom();
+  if (!loadState()) {
+    fillTray();
+    saveState();
+  }
+  renderBoard();
+  renderTray();
+  renderScores();
+  initAds();
+})();
+</script>
+</body>
+</html>
