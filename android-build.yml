@@ -1,0 +1,94 @@
+name: Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK & AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate web bundle
+        run: node scripts/check-web.mjs
+
+      - name: Add or sync Android platform
+        run: |
+          set -e
+          if [ -d android ]; then
+            echo "android/ exists → cap sync"
+            npx cap sync android
+          else
+            echo "android/ missing → cap add android"
+            npx cap add android
+          fi
+
+      - name: Install required Android SDK packages
+        run: |
+          set -e
+          COMPILE_SDK=$(sed -n 's/.*compileSdkVersion *= *\([0-9][0-9]*\).*/\1/p' android/variables.gradle | head -n1)
+          echo "compileSdkVersion = ${COMPILE_SDK}"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" || true
+          sdkmanager "platforms;android-${COMPILE_SDK}" || true
+          sdkmanager "build-tools;${COMPILE_SDK}.0.0" || true
+
+      - name: Prepare Android project (AdMob app id / signing)
+        run: node scripts/prepare-android.mjs
+        env:
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Bundle release AAB
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Upload APK / AAB artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dogak-dogak-android-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/**/*.apk
+            android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: warn
+          retention-days: 30
