@@ -4,8 +4,29 @@
 # 워크플로 파일에 'workflows' 권한이 없어도 수정할 수 있도록 빌드 로직을 여기에 둡니다.
 set -euo pipefail
 
-echo "================ npm install ================"
-npm install --no-audit --no-fund
+echo "================ Node.js 버전 확인 ================"
+NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]")
+echo "node $(node -v)"
+if [ "${NODE_MAJOR}" -lt 24 ]; then
+  # Capacitor 9 / @capacitor/cli 는 Node 24 이상이 필요합니다.
+  # (워크플로의 setup-node 버전과 무관하게 빌드가 가능하도록 여기서 맞춥니다)
+  echo "Node 24 이상이 필요합니다 → 최신 Node 24 를 내려받아 사용합니다."
+  NODE_DIR="${RUNNER_TEMP:-/tmp}/node24"
+  mkdir -p "$NODE_DIR"
+  NODE_TARBALL=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/ | grep -o 'node-v24[0-9.]*-linux-x64\.tar\.xz' | head -n1)
+  if [ -z "${NODE_TARBALL}" ]; then
+    echo "Node 24 배포 파일을 찾지 못했습니다." >&2
+    exit 1
+  fi
+  echo "내려받는 파일: ${NODE_TARBALL}"
+  curl -fsSL -o "$NODE_DIR/node24.tar.xz" "https://nodejs.org/dist/latest-v24.x/${NODE_TARBALL}"
+  tar -xJf "$NODE_DIR/node24.tar.xz" -C "$NODE_DIR" --strip-components=1
+  export PATH="$NODE_DIR/bin:$PATH"
+  export npm_config_cache="${npm_config_cache:-$NODE_DIR/npm-cache}"
+  echo "이제 node $(node -v)"
+fi
+
+echo "================ npm install ================"npm install --no-audit --no-fund
 
 echo "================ 웹 번들 검사 ================"
 node scripts/check-web.mjs
