@@ -72,8 +72,12 @@ if (!gradle.includes('signingConfigs {')) {
   gradle = gradle.replace(/(\n\s*compileSdk[^\n]*\n)/, `$1${signingConfigs}`);
 }
 
-if (!/release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.release/.test(gradle)) {
-  gradle = gradle.replace(/(release\s*\{\n)/, '$1            signingConfig signingConfigs.release\n');
+// buildTypes 안의 release 블록에만 서명 설정을 넣습니다.
+if (!/signingConfig\s+signingConfigs\.release/.test(gradle)) {
+  gradle = gradle.replace(
+    /(buildTypes\s*\{[\s\S]*?release\s*\{\n)/,
+    '$1            signingConfig signingConfigs.release\n'
+  );
 }
 
 writeFileSync(gradlePath, gradle);
