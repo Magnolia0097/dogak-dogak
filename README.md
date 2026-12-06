@@ -11,8 +11,11 @@ AAB(릴리스)를 자동으로 빌드하는 저장소입니다. 게임 본체는
 | 웹 번들 | `www/` (`index.html`, `privacy.html`) |
 | Capacitor | 9.1.0 (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) |
 | AdMob 플러그인 | `@capacitor-community/admob` 9.0.0 |
-| Android 빌드 | JDK 21, compileSdk/targetSdk 37 (Capacitor 9 템플릿 기본값) |
-| CI | `.github/workflows/android-build.yml` |
+| Android 빌드 | Node.js 24+, JDK 21, compileSdk/targetSdk 37, minSdk 26 |
+| CI | `.github/workflows/android-build.yml` → `scripts/ci-build.sh` |
+
+> Capacitor 9는 **Node.js 24 이상**이 필요합니다. 워크플로가 Node 22로 도는 경우에도
+> `scripts/ci-build.sh`가 Node 24를 자동으로 내려받아 사용합니다.
 
 ## 구조
 
@@ -22,6 +25,7 @@ AAB(릴리스)를 자동으로 빌드하는 저장소입니다. 게임 본체는
 │  ├─ index.html        # 게임 (block-puzzle/index.html 기반 + AdMob 연동)
 │  └─ privacy.html      # 앱 내 개인정보처리방침
 ├─ scripts/
+│  ├─ ci-build.sh       # CI 빌드 전체 흐름 (npm install → cap → gradle)
 │  ├─ check-web.mjs     # 웹 번들 사전 검사 (인라인 스크립트 파싱, AdMob 훅 확인)
 │  └─ prepare-android.mjs # AndroidManifest에 AdMob 앱 ID 주입 (+선택: 릴리스 서명)
 ├─ capacitor.config.json
@@ -90,9 +94,17 @@ cd android && ./gradlew bundleRelease      # 릴리스 AAB
 ## CI 사용법
 
 - `main` 브랜치에 push하거나 Actions 탭에서 **Android Build → Run workflow**로 수동 실행합니다.
+- 워크플로는 얇게 유지하고(체크아웃·Node/JDK 설정·아티팩트 업로드) 실제 빌드는 `scripts/ci-build.sh`가 합니다:
+  1. Node 24 확인(없으면 내려받기) → `npm install`
+  2. `node scripts/check-web.mjs` 웹 번들 검사
+  3. `npx cap add android` (있으면 `cap sync`)
+  4. 러너의 `sdkmanager`로 platform-tools / platforms;android-37 설치 (라이선스 동의)
+  5. `node scripts/prepare-android.mjs` — AdMob 앱 ID 주입, (시크릿 있으면) 서명 설정
+  6. `./gradlew assembleDebug` → `app-debug.apk`
+  7. `./gradlew bundleRelease` → `app-release.aab`
 - 성공하면 실행 페이지 하단 Artifacts에서 `dogak-dogak-android-<run_number>`를 내려받습니다.
-  - `app-debug.apk` — 기기에 바로 설치해 테스트
-  - `app-release.aab` — Play 콘솔 업로드용(서명 시크릿 설정 시 서명됨)
+  - `apk/debug/app-debug.apk` — 기기에 바로 설치해 테스트(디버그 키로 서명됨)
+  - `bundle/release/app-release.aab` — Play 콘솔 업로드용(서명 시크릿 설정 시 서명됨, 없으면 unsigned)
 - CLI로 받기:
 
 ```bash
