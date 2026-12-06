@@ -26,7 +26,8 @@ if [ "${NODE_MAJOR}" -lt 24 ]; then
   echo "이제 node $(node -v)"
 fi
 
-echo "================ npm install ================"npm install --no-audit --no-fund
+echo "================ npm install ================"
+npm install --no-audit --no-fund
 
 echo "================ 웹 번들 검사 ================"
 node scripts/check-web.mjs
